@@ -1,0 +1,155 @@
+import random
+import time
+import tkinter as tk
+from tkinter import messagebox
+
+
+class SchulteGridApp:
+    def __init__(self, root: tk.Tk, size: int = 5):
+        self.root = root
+        self.size = size
+        self.total = size * size
+
+  
+        self.root.title("舒爾特方格（滑鼠點擊版）")
+        self.root.geometry("520x620")
+        self.root.minsize(420, 520)
+
+
+        self.target = 1
+        self.mistakes = 0
+        self.start_time = None
+        self.running = False
+
+        self.header_frame = tk.Frame(root, bg="#f5f5f5")
+        self.header_frame.pack(padx=10, pady=10, fill="x")
+
+        self.info_label = tk.Label(
+            self.header_frame,
+            text="目標：1    時間：0.00 秒    錯誤：0",
+            font=("Arial", 14),
+            bg="#f5f5f5",
+            fg="black"
+        )
+        self.info_label.pack(side="left")
+
+        self.btn_reset = tk.Button(
+            self.header_frame, text="重新開始", command=self.reset,
+            bg="#eaeaea", fg="black"
+        )
+        self.btn_reset.pack(side="right", padx=(8, 0))
+
+        self.btn_size = tk.Button(
+            self.header_frame, text="切換大小", command=self.toggle_size,
+            bg="#eaeaea", fg="black"
+        )
+        self.btn_size.pack(side="right")
+
+     
+        self.grid_frame = tk.Frame(root, bg="white")
+        self.grid_frame.pack(padx=10, pady=(0, 10), fill="both", expand=True)
+
+        self.buttons = {} 
+        self.build_grid()
+
+        self.root.after(50, self.update_timer)
+
+    def build_grid(self):
+        for widget in self.grid_frame.winfo_children():
+            widget.destroy()
+        self.buttons.clear()
+
+        nums = list(range(1, self.total + 1))
+        random.shuffle(nums)
+
+        for i in range(self.size):
+            self.grid_frame.rowconfigure(i, weight=1)
+            for j in range(self.size):
+                self.grid_frame.columnconfigure(j, weight=1)
+                num = nums[i * self.size + j]
+
+                b = tk.Button(
+                    self.grid_frame,
+                    text=str(num),
+                    font=("Arial", 16, "bold"),
+                    fg="black",
+                    bg="#f0f0f0",
+                    activeforeground="black",
+                    activebackground="#dcdcdc",
+                    relief="raised",
+                    bd=2,
+                    command=lambda n=num: self.on_click(n)
+                )
+                b.grid(row=i, column=j, padx=6, pady=6, sticky="nsew")
+                self.buttons[num] = b
+
+        self.refresh_info()
+
+    def refresh_info(self):
+        elapsed = 0.0
+        if self.running and self.start_time is not None:
+            elapsed = time.perf_counter() - self.start_time
+        self.info_label.config(
+            text=f"目標：{self.target}    時間：{elapsed:.2f} 秒    錯誤：{self.mistakes}"
+        )
+
+    def update_timer(self):
+        if self.running:
+            self.refresh_info()
+        self.root.after(50, self.update_timer)
+
+    def on_click(self, num: int):
+        if not self.running:
+            self.running = True
+            self.start_time = time.perf_counter()
+
+        if num == self.target:
+            btn = self.buttons[num]
+            btn.config(state="disabled", relief="sunken", bg="#cfcfcf", fg="black")
+            self.target += 1
+            self.refresh_info()
+
+            if self.target > self.total:
+                self.finish()
+        else:
+            self.mistakes += 1
+            self.flash_wrong(self.buttons[num])
+            self.refresh_info()
+
+    def flash_wrong(self, btn: tk.Button):
+        original_bg = btn.cget("bg")
+        btn.config(bg="#ffcccc")
+        self.root.after(140, lambda: btn.config(bg=original_bg))
+
+    def finish(self):
+        self.running = False
+        elapsed = time.perf_counter() - self.start_time if self.start_time else 0.0
+        messagebox.showinfo(
+            "完成！",
+            f"恭喜完成 {self.size}x{self.size}\n"
+            f"總時間：{elapsed:.2f} 秒\n"
+            f"錯誤次數：{self.mistakes}"
+        )
+
+    def reset(self):
+        self.target = 1
+        self.mistakes = 0
+        self.start_time = None
+        self.running = False
+        self.total = self.size * self.size
+        self.build_grid()
+
+    def toggle_size(self):
+        self.size = 5 if self.size != 5 else 4
+        self.reset()
+
+
+def main():
+    root = tk.Tk()
+    SchulteGridApp(root, size=5)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+
